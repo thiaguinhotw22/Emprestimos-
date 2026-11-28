@@ -24,7 +24,7 @@ body{background:#101722;color:#eef3fa;color-scheme:dark}main{padding:24px 16px}h
 input,select{display:block;min-width:0;max-width:100%}input[type=date]{appearance:none;-webkit-appearance:none;min-height:48px;text-align:left}input[type=date]::-webkit-date-and-time-value{text-align:left}.acoes{display:flex;gap:8px;flex-wrap:wrap}.acoes button{flex:1;min-width:100px;background:#35465a}.acoes button:last-child{color:#ffb4b4}button:disabled{opacity:.45}article article{padding:10px;margin-top:10px}#msg{overflow-wrap:anywhere}
 nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}nav button{min-width:0;padding:8px;font-size:12px}#lista article,#listaCobrancas article{padding:12px;margin-bottom:8px}#lista h3,#listaCobrancas h3{font-size:16px;margin:0 0 6px}#lista p,#listaCobrancas p{font-size:13px;margin:6px 0;line-height:1.5}.acoes{gap:5px}.acoes button{min-width:0;flex:1 1 auto;width:auto;padding:7px 9px;min-height:36px;font-size:12px;margin:3px 0}textarea{width:100%;background:#243244;color:white;border:1px solid #46566a;border-radius:10px;padding:10px;font:inherit}#listaCobrancas h4{margin:18px 0 8px}#relatorio>button{font-size:13px;min-height:36px;padding:8px}
 button{width:auto;max-width:100%;padding:8px 13px;min-height:36px;font-size:13px;border-radius:8px;margin:5px 0}nav{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}nav button{flex:1 1 auto;min-height:34px;padding:7px 9px;margin:0;font-size:12px}section,article{padding:13px;border-radius:12px;margin-bottom:10px}h2{font-size:19px}#inicio h2{font-size:25px;margin:4px 0 15px}#app>button{background:#303b49}#login button,#salvarEmp{width:100%}.acoes button{flex:0 1 auto;min-height:32px;padding:6px 10px}.acoes button:last-child{color:inherit}#usuario{font-size:13px;color:#aab7c6}#lista article article{background:#202c3b} 
-</style>
+.dashhead{margin-bottom:16px}.dashhead h2{margin:0!important;font-size:21px!important}.metricas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}.metricas>div{background:#243447;border:1px solid #35485e;border-radius:10px;padding:10px 6px;min-width:0}.metricas small{display:block;font-size:11px;min-height:30px}.metricas h2{font-size:clamp(12px,3.4vw,20px)!important;letter-spacing:-.5px!important;margin:6px 0!important;overflow-wrap:anywhere}.metricas>div:nth-child(1) h2{color:#a8caff}.metricas>div:nth-child(2) h2{color:#f2cb83}.metricas>div:nth-child(3) h2{color:#79e5b2}.resumofin{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.resumofin h2{font-size:15px!important;margin:0!important;text-align:right}.barra{height:8px;background:#35465a;border-radius:8px;overflow:hidden;margin:10px 0}.barra>div{height:100%;background:#19a974}.gerencial{display:block;width:100%;margin-top:18px;background:#30445b}#inicio h3{font-size:15px;margin-top:22px}</style>
 </head>
 <body>
 <main>
@@ -45,12 +45,11 @@ button{width:auto;max-width:100%;padding:8px 13px;min-height:36px;font-size:13px
 <button onclick="abrir('relatorio')">Relatório</button><button onclick="abrir('cobrancas')">Cobranças</button>
 </nav>
 <section id="inicio">
-<small>Capital emprestado</small>
-<h2 id="capital">R$ 0,00</h2>
-<small>Saldo a receber</small>
-<h2 id="receber">R$ 0,00</h2>
-<small>Capital recuperado</small><h2 id="capitalRecuperado">R$ 0,00</h2><small>Juros recebidos</small><h2 id="jurosRecebidos">R$ 0,00</h2><small>Total recebido</small>
-<h2 id="recebido">R$ 0,00</h2>
+<div class="dashhead"><h2>Visão financeira</h2><small>Carteira de empréstimos</small></div>
+<div class="metricas"><div><small>Capital em aberto</small><h2 id="aberto">R$ 0,00</h2></div><div><small>Juros a receber</small><h2 id="jurosPendentes">R$ 0,00</h2></div><div><small>Saldo de caixa</small><h2 id="caixa">—</h2></div></div>
+<small>Caixa: saldo inicial e aportes ainda não configurados.</small>
+<h3>Resumo financeiro</h3><div class="resumofin"><small>Capital total emprestado</small><h2 id="capital">R$ 0,00</h2><small>Saldo a receber</small><h2 id="receber">R$ 0,00</h2><small>Capital recuperado</small><h2 id="capitalRecuperado">R$ 0,00</h2><small>Juros recebidos</small><h2 id="jurosRecebidos">R$ 0,00</h2><small>Total recebido</small><h2 id="recebido">R$ 0,00</h2><small>Saldo em atraso</small><h2 id="atraso">R$ 0,00</h2></div>
+<h3>Recuperação do capital</h3><div class="barra"><div id="progresso"></div></div><small id="percentual"></small><button class="gerencial" onclick="abrir('relatorio')">Ver relatório de empréstimos</button>
 </section>
 <section id="cadastro" hidden>
 <h2>Novo cliente</h2>
@@ -213,7 +212,7 @@ el('receber').textContent=dinheiro(emprestimos.filter(e=>!e.cancelado).reduce((s
 el('capitalRecuperado').textContent=dinheiro(emprestimos.filter(e=>!e.cancelado).reduce((s,e)=>s+divisao(e).capital,0));
 el('jurosRecebidos').textContent=dinheiro(emprestimos.filter(e=>!e.cancelado).reduce((s,e)=>s+divisao(e).juros,0));
 el('recebido').textContent=dinheiro(pagamentos.reduce((s,p)=>s+Number(p.valor),0));
-el('lista').replaceChildren();
+const ativos=emprestimos.filter(e=>!e.cancelado);const cap=ativos.reduce((s,e)=>s+Number(e.valor),0);const rec=ativos.reduce((s,e)=>s+divisao(e).capital,0);el('aberto').textContent=dinheiro(Math.max(0,cap-rec));el('jurosPendentes').textContent=dinheiro(ativos.reduce((s,e)=>s+Math.max(0,total(e)-Number(e.valor)-divisao(e).juros),0));el('atraso').textContent=dinheiro(ativos.filter(e=>e.vencimento<hoje()).reduce((s,e)=>s+Math.max(0,total(e)-pago(e.id)),0));const pct=cap?Math.min(100,rec/cap*100):0;el('progresso').style.width=pct+'%';el('percentual').textContent=pct.toFixed(1).replace('.',',')+'% recuperado';el('lista').replaceChildren();
 emprestimos.sort((a,b)=>(a.vencimento||'').localeCompare(b.vencimento||'')).forEach(e=>{
 const c=clientes.find(c=>c.id===e.cliente_id);
 const saldo=e.cancelado?0:Math.max(0,total(e)-pago(e.id));

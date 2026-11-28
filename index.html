@@ -22,6 +22,7 @@ strong{color:#54dca0}
 [hidden]{display:none!important}
 body{background:#101722;color:#eef3fa;color-scheme:dark}main{padding:24px 16px}h1{letter-spacing:-.8px}section,article{border:1px solid #344354;background:#1b2635;box-shadow:0 8px 24px #0002}input,select{border:1px solid #46566a;background:#243244}label{display:block;font-size:13px;color:#bdcad9;margin-top:10px}button{border-radius:12px;min-height:46px}nav button{background:#26374a}nav button.ativo{background:#19a974}.resumo{background:#122c29;border:1px solid #2a6356;border-radius:14px;padding:16px;margin:16px 0}.resumo h2,.resumo h3{margin:6px 0 14px;color:#79e5b2}#msg:empty{display:none}#inicio h2{font-size:29px;letter-spacing:-1px}#juros{background:transparent;border:0;padding:4px 0;color:#79e5b2;font-weight:bold}
 input,select{display:block;min-width:0;max-width:100%}input[type=date]{appearance:none;-webkit-appearance:none;min-height:48px;text-align:left}input[type=date]::-webkit-date-and-time-value{text-align:left}.acoes{display:flex;gap:8px;flex-wrap:wrap}.acoes button{flex:1;min-width:100px;background:#35465a}.acoes button:last-child{color:#ffb4b4}button:disabled{opacity:.45}article article{padding:10px;margin-top:10px}#msg{overflow-wrap:anywhere}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}nav button{min-width:0;padding:8px;font-size:12px}#lista article,#listaCobrancas article{padding:12px;margin-bottom:8px}#lista h3,#listaCobrancas h3{font-size:16px;margin:0 0 6px}#lista p,#listaCobrancas p{font-size:13px;margin:6px 0;line-height:1.5}.acoes{gap:5px}.acoes button{min-width:0;flex:1 1 auto;width:auto;padding:7px 9px;min-height:36px;font-size:12px;margin:3px 0}textarea{width:100%;background:#243244;color:white;border:1px solid #46566a;border-radius:10px;padding:10px;font:inherit}#listaCobrancas h4{margin:18px 0 8px}#relatorio>button{font-size:13px;min-height:36px;padding:8px}
 </style>
 </head>
 <body>
@@ -40,7 +41,7 @@ input,select{display:block;min-width:0;max-width:100%}input[type=date]{appearanc
 <button onclick="abrir('inicio')">Início</button>
 <button onclick="abrir('cadastro')">Clientes</button>
 <button onclick="abrir('novo')">Empréstimos</button>
-<button onclick="abrir('relatorio')">Relatório</button>
+<button onclick="abrir('relatorio')">Relatório</button><button onclick="abrir('cobrancas')">Cobranças</button>
 </nav>
 <section id="inicio">
 <small>Capital emprestado</small>
@@ -73,7 +74,7 @@ input,select{display:block;min-width:0;max-width:100%}input[type=date]{appearanc
 <button onclick="window.print()">Imprimir relatório</button>
 <div id="lista"></div>
 </section>
-<button onclick="sair()">Sair</button>
+<section id="cobrancas" hidden><h2>Cobranças</h2><details><summary>Editar mensagem padrão</summary><textarea id="modelo" rows="5"></textarea><button onclick="salvarModelo()">Salvar mensagem</button></details><div id="listaCobrancas"></div></section><button onclick="sair()">Sair</button>
 </div>
 </main>
 <script>
@@ -83,12 +84,12 @@ const db=supabase.createClient(
 );
 const el=id=>document.getElementById(id);
 const dinheiro=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const hoje=()=>new Date().toLocaleDateString('en-CA');
+const hoje=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
 let user,clientes=[],emprestimos=[],pagamentos=[],editando=null;
 function aviso(t){el('msg').textContent=t}
 function abrir(id){
-['inicio','cadastro','novo','relatorio'].forEach((x,i)=>{el(x).hidden=x!==id;document.querySelectorAll('nav button')[i].classList.toggle('ativo',x===id)});
-if(id==='novo')calcular();
+['inicio','cadastro','novo','relatorio','cobrancas'].forEach((x,i)=>{el(x).hidden=x!==id;document.querySelectorAll('nav button')[i].classList.toggle('ativo',x===id)});
+if(id==='novo')calcular();if(id==='cobrancas')renderCobrancas();
 }
 async function entrar(){
 const {error}=await db.auth.signInWithPassword({
@@ -188,6 +189,12 @@ function botao(pai,texto,acao){
 const b=document.createElement('button');
 b.textContent=texto;b.onclick=acao;pai.append(b);
 }
+const modeloPadrao='Olá, [NOME]! Seu pagamento de [VALOR] vence em [DATA]. [PRAZO] Por favor, envie o comprovante. Obrigado!';
+function modeloKey(){return 'cobranca-modelo-'+user.id}
+function salvarModelo(){localStorage.setItem(modeloKey(),el('modelo').value.trim()||modeloPadrao);aviso('Mensagem salva neste aparelho');}
+function dataBR(d){return d?d.slice(0,10).split('-').reverse().join('/'):'Não informado'}
+function cobrar(c,e,saldo){const d=e.vencimento||'';const prazo=d===hoje()?'Por favor, confirme o pagamento até 23h59 de hoje.':d<hoje()?'O pagamento está em atraso. Por favor, confirme a previsão de pagamento.':'Este é um lembrete antecipado.';const modelo=localStorage.getItem(modeloKey())||modeloPadrao;const texto=prompt('Editar mensagem',modelo.replaceAll('[NOME]',c.nome).replaceAll('[VALOR]',dinheiro(saldo)).replaceAll('[DATA]',dataBR(d)).replaceAll('[PRAZO]',prazo));if(texto===null)return;const n=c.whatsapp.length<=11?'55'+c.whatsapp:c.whatsapp;window.open('https://wa.me/'+n+'?text='+encodeURIComponent(texto),'_blank','noopener');}
+function renderCobrancas(){const root=el('listaCobrancas');root.replaceChildren();el('modelo').value=localStorage.getItem(modeloKey())||modeloPadrao;const dia=hoje();const amanha=new Date(Date.parse(dia)+86400000).toISOString().slice(0,10);const grupos={'Vencem hoje':[],'Atrasados':[],'Vencem amanhã':[],'Próximos':[],'Confirmados':[]};emprestimos.filter(e=>!e.cancelado).forEach(e=>{const saldo=Math.max(0,total(e)-pago(e.id));const d=e.vencimento||'';const g=saldo<=0?'Confirmados':d===dia?'Vencem hoje':d&&d<dia?'Atrasados':d===amanha?'Vencem amanhã':'Próximos';grupos[g].push({e,saldo});});Object.entries(grupos).forEach(([g,items])=>{const h=document.createElement('h4');h.textContent=g+' ('+items.length+')';root.append(h);items.forEach(({e,saldo})=>{const c=clientes.find(c=>c.id===e.cliente_id);const a=document.createElement('article');const h=document.createElement('h3');h.textContent=c?.nome||'Cliente';a.append(h);const p=document.createElement('p');p.textContent=dataBR(e.vencimento)+' • '+dinheiro(saldo||total(e));a.append(p);if(saldo>0){const d=acoes(a);if(c)botao(d,'Cobrar WhatsApp',()=>cobrar(c,e,saldo));botao(d,'Pagar',()=>pagar(e,saldo));}root.append(a);});});}
 function render(){
 el('cliente').replaceChildren();
 el('listaClientes').replaceChildren();
@@ -212,21 +219,16 @@ h.textContent=(c?.nome||'Cliente')+(e.cancelado?' • Cancelado':saldo===0?' •
 a.append(h);
 const p=document.createElement('p');
 p.style.whiteSpace='pre-line';
-p.textContent='Emprestado: '+dinheiro(e.valor)+'\nTotal: '+dinheiro(total(e))+'\nRecebido: '+dinheiro(pago(e.id))+'\nSaldo: '+dinheiro(saldo)+'\nVencimento: '+(e.vencimento||'Não informado');
+p.textContent='Emprestado: '+dinheiro(e.valor)+' • Total: '+dinheiro(total(e))+'\nRecebido: '+dinheiro(pago(e.id))+' • Saldo: '+dinheiro(saldo)+'\nVencimento: '+dataBR(e.vencimento);
 a.append(p);
-if(saldo>0)botao(a,'Registrar pagamento',()=>pagar(e,saldo));
-if(c&&saldo>0)botao(a,'WhatsApp',()=>{
-const texto=prompt('Editar mensagem','Olá, '+c.nome+'. Lembrete do pagamento de '+dinheiro(saldo)+', com vencimento em '+(e.vencimento||'data combinada')+'.');
-if(texto===null)return;
-const n=c.whatsapp.length<=11?'55'+c.whatsapp:c.whatsapp;
-window.open('https://wa.me/'+n+'?text='+encodeURIComponent(texto),'_blank','noopener');
-});
-const d=acoes(a);const ps=pagamentos.filter(p=>p.emprestimo_id===e.id);
+const d=acoes(a);if(saldo>0)botao(d,'Pagar',()=>pagar(e,saldo));if(c&&saldo>0)botao(d,'WhatsApp',()=>cobrar(c,e,saldo));
+const ps=pagamentos.filter(p=>p.emprestimo_id===e.id);
 if(!e.cancelado&&!ps.length){botao(d,'Editar',()=>editarEmp(e));botao(d,'Cancelar',()=>cancelarEmp(e));}
 if(!ps.length)botao(d,'Excluir',()=>excluir('emprestimos',e.id));
 ps.forEach(p=>{const item=document.createElement('article');item.textContent='Pagamento: '+dinheiro(p.valor)+' • '+(p.data_pagamento||'');const b=acoes(item);botao(b,'Editar',()=>editarPagamento(p,e));botao(b,'Estornar',()=>excluir('pagamentos',p.id));a.append(item);});
 el('lista').append(a);
 });
+renderCobrancas();
 }
 async function pagar(e,saldo){
 const v=prompt('Valor recebido');

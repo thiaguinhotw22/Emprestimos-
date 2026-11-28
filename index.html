@@ -23,6 +23,7 @@ strong{color:#54dca0}
 body{background:#101722;color:#eef3fa;color-scheme:dark}main{padding:24px 16px}h1{letter-spacing:-.8px}section,article{border:1px solid #344354;background:#1b2635;box-shadow:0 8px 24px #0002}input,select{border:1px solid #46566a;background:#243244}label{display:block;font-size:13px;color:#bdcad9;margin-top:10px}button{border-radius:12px;min-height:46px}nav button{background:#26374a}nav button.ativo{background:#19a974}.resumo{background:#122c29;border:1px solid #2a6356;border-radius:14px;padding:16px;margin:16px 0}.resumo h2,.resumo h3{margin:6px 0 14px;color:#79e5b2}#msg:empty{display:none}#inicio h2{font-size:29px;letter-spacing:-1px}#juros{background:transparent;border:0;padding:4px 0;color:#79e5b2;font-weight:bold}
 input,select{display:block;min-width:0;max-width:100%}input[type=date]{appearance:none;-webkit-appearance:none;min-height:48px;text-align:left}input[type=date]::-webkit-date-and-time-value{text-align:left}.acoes{display:flex;gap:8px;flex-wrap:wrap}.acoes button{flex:1;min-width:100px;background:#35465a}.acoes button:last-child{color:#ffb4b4}button:disabled{opacity:.45}article article{padding:10px;margin-top:10px}#msg{overflow-wrap:anywhere}
 nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}nav button{min-width:0;padding:8px;font-size:12px}#lista article,#listaCobrancas article{padding:12px;margin-bottom:8px}#lista h3,#listaCobrancas h3{font-size:16px;margin:0 0 6px}#lista p,#listaCobrancas p{font-size:13px;margin:6px 0;line-height:1.5}.acoes{gap:5px}.acoes button{min-width:0;flex:1 1 auto;width:auto;padding:7px 9px;min-height:36px;font-size:12px;margin:3px 0}textarea{width:100%;background:#243244;color:white;border:1px solid #46566a;border-radius:10px;padding:10px;font:inherit}#listaCobrancas h4{margin:18px 0 8px}#relatorio>button{font-size:13px;min-height:36px;padding:8px}
+button{width:auto;max-width:100%;padding:8px 13px;min-height:36px;font-size:13px;border-radius:8px;margin:5px 0}nav{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}nav button{flex:1 1 auto;min-height:34px;padding:7px 9px;margin:0;font-size:12px}section,article{padding:13px;border-radius:12px;margin-bottom:10px}h2{font-size:19px}#inicio h2{font-size:25px;margin:4px 0 15px}#app>button{background:#303b49}#login button,#salvarEmp{width:100%}.acoes button{flex:0 1 auto;min-height:32px;padding:6px 10px}.acoes button:last-child{color:inherit}#usuario{font-size:13px;color:#aab7c6}#lista article article{background:#202c3b} 
 </style>
 </head>
 <body>
@@ -48,7 +49,7 @@ nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}nav button{min-wi
 <h2 id="capital">R$ 0,00</h2>
 <small>Saldo a receber</small>
 <h2 id="receber">R$ 0,00</h2>
-<small>Total recebido</small>
+<small>Capital recuperado</small><h2 id="capitalRecuperado">R$ 0,00</h2><small>Juros recebidos</small><h2 id="jurosRecebidos">R$ 0,00</h2><small>Total recebido</small>
 <h2 id="recebido">R$ 0,00</h2>
 </section>
 <section id="cadastro" hidden>
@@ -182,6 +183,7 @@ function editarPagamento(p,e){const v=prompt('Valor recebido',p.valor);if(v===nu
 function pago(id){
 return pagamentos.filter(p=>p.emprestimo_id===id).reduce((s,p)=>s+Number(p.valor),0);
 }
+function divisao(e){const recebido=Math.max(0,pago(e.id));const juros=Math.min(recebido,Math.max(0,total(e)-Number(e.valor)));const capital=Math.min(Number(e.valor),Math.max(0,recebido-juros));return {juros,capital,restante:Math.max(0,Number(e.valor)-capital)};}
 function total(e){
 return Number(e.total??(Number(e.valor)*(1+Number(e.juros)/100)));
 }
@@ -208,6 +210,8 @@ el('listaClientes').append(a);
 });
 el('capital').textContent=dinheiro(emprestimos.filter(e=>!e.cancelado).reduce((s,e)=>s+Number(e.valor),0));
 el('receber').textContent=dinheiro(emprestimos.filter(e=>!e.cancelado).reduce((s,e)=>s+Math.max(0,total(e)-pago(e.id)),0));
+el('capitalRecuperado').textContent=dinheiro(emprestimos.filter(e=>!e.cancelado).reduce((s,e)=>s+divisao(e).capital,0));
+el('jurosRecebidos').textContent=dinheiro(emprestimos.filter(e=>!e.cancelado).reduce((s,e)=>s+divisao(e).juros,0));
 el('recebido').textContent=dinheiro(pagamentos.reduce((s,p)=>s+Number(p.valor),0));
 el('lista').replaceChildren();
 emprestimos.sort((a,b)=>(a.vencimento||'').localeCompare(b.vencimento||'')).forEach(e=>{
@@ -221,6 +225,7 @@ const p=document.createElement('p');
 p.style.whiteSpace='pre-line';
 p.textContent='Emprestado: '+dinheiro(e.valor)+' • Total: '+dinheiro(total(e))+'\nRecebido: '+dinheiro(pago(e.id))+' • Saldo: '+dinheiro(saldo)+'\nVencimento: '+dataBR(e.vencimento);
 a.append(p);
+const detalhe=document.createElement('p');const div=divisao(e);detalhe.textContent='Capital restante: '+dinheiro(e.cancelado?0:div.restante)+' • Juros recebidos: '+dinheiro(div.juros);a.append(detalhe);
 const d=acoes(a);if(saldo>0)botao(d,'Pagar',()=>pagar(e,saldo));if(c&&saldo>0)botao(d,'WhatsApp',()=>cobrar(c,e,saldo));
 const ps=pagamentos.filter(p=>p.emprestimo_id===e.id);
 if(!e.cancelado&&!ps.length){botao(d,'Editar',()=>editarEmp(e));botao(d,'Cancelar',()=>cancelarEmp(e));}

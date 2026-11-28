@@ -21,6 +21,7 @@ small{color:#aab7c6}
 strong{color:#54dca0}
 [hidden]{display:none!important}
 body{background:#101722;color:#eef3fa;color-scheme:dark}main{padding:24px 16px}h1{letter-spacing:-.8px}section,article{border:1px solid #344354;background:#1b2635;box-shadow:0 8px 24px #0002}input,select{border:1px solid #46566a;background:#243244}label{display:block;font-size:13px;color:#bdcad9;margin-top:10px}button{border-radius:12px;min-height:46px}nav button{background:#26374a}nav button.ativo{background:#19a974}.resumo{background:#122c29;border:1px solid #2a6356;border-radius:14px;padding:16px;margin:16px 0}.resumo h2,.resumo h3{margin:6px 0 14px;color:#79e5b2}#msg:empty{display:none}#inicio h2{font-size:29px;letter-spacing:-1px}#juros{background:transparent;border:0;padding:4px 0;color:#79e5b2;font-weight:bold}
+input,select{display:block;min-width:0;max-width:100%}input[type=date]{appearance:none;-webkit-appearance:none;min-height:48px;text-align:left}input[type=date]::-webkit-date-and-time-value{text-align:left}.acoes{display:flex;gap:8px;flex-wrap:wrap}.acoes button{flex:1;min-width:100px;background:#35465a}.acoes button:last-child{color:#ffb4b4}button:disabled{opacity:.45}article article{padding:10px;margin-top:10px}#msg{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -65,7 +66,7 @@ body{background:#101722;color:#eef3fa;color-scheme:dark}main{padding:24px 16px}h
 <input id="data" type="date">
 <label>Data de recebimento</label>
 <input id="vencimento" type="date">
-<div class="resumo"><small id="prazoInfo">Selecione as datas</small><label>Juros calculados (%)</label><input id="juros" readonly type="number"><small>Valor dos juros</small><h3 id="valorJuros">R$ 0,00</h3><small>Total a receber</small><h2 id="totalPrev">R$ 0,00</h2></div><button onclick="emprestar()">Salvar empréstimo</button>
+<div class="resumo"><small id="prazoInfo">Selecione as datas</small><label>Juros calculados (%)</label><input id="juros" readonly type="number"><small>Valor dos juros</small><h3 id="valorJuros">R$ 0,00</h3><small>Total a receber</small><h2 id="totalPrev">R$ 0,00</h2></div><button id="salvarEmp" onclick="emprestar()">Salvar empréstimo</button><button id="desistir" hidden onclick="limparEdicao()">Desistir da edição</button>
 </section>
 <section id="relatorio" hidden>
 <h2>Relatório de empréstimos</h2>
@@ -83,7 +84,7 @@ const db=supabase.createClient(
 const el=id=>document.getElementById(id);
 const dinheiro=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const hoje=()=>new Date().toLocaleDateString('en-CA');
-let user,clientes=[],emprestimos=[],pagamentos=[];
+let user,clientes=[],emprestimos=[],pagamentos=[],editando=null;
 function aviso(t){el('msg').textContent=t}
 function abrir(id){
 ['inicio','cadastro','novo','relatorio'].forEach((x,i)=>{el(x).hidden=x!==id;document.querySelectorAll('nav button')[i].classList.toggle('ativo',x===id)});
@@ -159,15 +160,24 @@ const data_emprestimo=el('data').value;
 const vencimento=el('vencimento').value;
 const prazo=Math.round((Date.parse(vencimento)-Date.parse(data_emprestimo))/86400000);
 if(!el('cliente').value||valor<=0||juros<0||!Number.isFinite(prazo)||prazo<=0||prazo>30)return aviso('Confira os campos');
-const r=await db.from('emprestimos').insert({
-cliente_id:el('cliente').value,
-valor,juros,prazo,data_emprestimo,criado_por:user.id
-});
+const dados={cliente_id:el('cliente').value,valor,juros,prazo,data_emprestimo};
+if(editando&&pagamentos.some(p=>p.emprestimo_id===editando))return aviso('Estorne os pagamentos antes de editar.');
+const r=editando?await db.from('emprestimos').update(dados).eq('id',editando).eq('criado_por',user.id).eq('cancelado',false).select('id').single():await db.from('emprestimos').insert({...dados,criado_por:user.id});
+
 if(r.error)return aviso(r.error.message);
-aviso('Empréstimo cadastrado');
+aviso(editando?'Empréstimo atualizado':'Empréstimo cadastrado');
+limparEdicao();
 await carregar();
 abrir('relatorio');
 }
+function limparEdicao(){editando=null;el('salvarEmp').textContent='Salvar empréstimo';el('desistir').hidden=true;el('valor').value='';el('data').value=hoje();el('vencimento').value='';calcular();}
+function editarEmp(e){editando=e.id;el('cliente').value=e.cliente_id;el('valor').value=e.valor;el('data').value=e.data_emprestimo;el('vencimento').value=e.vencimento||'';el('salvarEmp').textContent='Salvar alterações';el('desistir').hidden=false;abrir('novo');}
+async function alterar(t,id,dados){const r=await db.from(t).update(dados).eq('id',id).eq('criado_por',user.id).select('id').single();if(r.error)return aviso(r.error.message);await carregar();aviso('Registro atualizado');}
+async function excluir(t,id){if(!confirm('Excluir definitivamente este registro?'))return;const r=await db.from(t).delete().eq('id',id).eq('criado_por',user.id).select('id').single();if(r.error)return aviso(r.error.message);await carregar();aviso('Registro excluído');}
+function acoes(a){const d=document.createElement('div');d.className='acoes';a.append(d);return d;}
+function editarCliente(c){const nome=prompt('Nome',c.nome);if(nome===null)return;const tel=prompt('WhatsApp',c.whatsapp);if(tel===null)return;const whatsapp=tel.replace(/\D/g,'');if(!nome.trim()||whatsapp.length<10)return aviso('Confira nome e WhatsApp');alterar('clientes',c.id,{nome:nome.trim(),whatsapp});}
+function cancelarEmp(e){if(pagamentos.some(p=>p.emprestimo_id===e.id))return aviso('Estorne os pagamentos antes de cancelar.');if(confirm('Cancelar empréstimo e manter no histórico?'))alterar('emprestimos',e.id,{cancelado:true,cancelado_em:new Date().toISOString()});}
+function editarPagamento(p,e){const v=prompt('Valor recebido',p.valor);if(v===null)return;const valor=Number(v.replace(',','.'));if(!Number.isFinite(valor)||valor<=0||valor>total(e)-pago(e.id)+Number(p.valor)+0.000001)return aviso('Valor inválido');alterar('pagamentos',p.id,{valor});}
 function pago(id){
 return pagamentos.filter(p=>p.emprestimo_id===id).reduce((s,p)=>s+Number(p.valor),0);
 }
@@ -186,18 +196,19 @@ const o=document.createElement('option');
 o.value=c.id;o.textContent=c.nome;el('cliente').append(o);
 const a=document.createElement('article');
 a.textContent=c.nome;
+const d=acoes(a);botao(d,'Editar',()=>editarCliente(c));if(!emprestimos.some(e=>e.cliente_id===c.id))botao(d,'Excluir',()=>excluir('clientes',c.id));
 el('listaClientes').append(a);
 });
-el('capital').textContent=dinheiro(emprestimos.reduce((s,e)=>s+Number(e.valor),0));
-el('receber').textContent=dinheiro(emprestimos.reduce((s,e)=>s+Math.max(0,total(e)-pago(e.id)),0));
+el('capital').textContent=dinheiro(emprestimos.filter(e=>!e.cancelado).reduce((s,e)=>s+Number(e.valor),0));
+el('receber').textContent=dinheiro(emprestimos.filter(e=>!e.cancelado).reduce((s,e)=>s+Math.max(0,total(e)-pago(e.id)),0));
 el('recebido').textContent=dinheiro(pagamentos.reduce((s,p)=>s+Number(p.valor),0));
 el('lista').replaceChildren();
 emprestimos.sort((a,b)=>(a.vencimento||'').localeCompare(b.vencimento||'')).forEach(e=>{
 const c=clientes.find(c=>c.id===e.cliente_id);
-const saldo=Math.max(0,total(e)-pago(e.id));
+const saldo=e.cancelado?0:Math.max(0,total(e)-pago(e.id));
 const a=document.createElement('article');
 const h=document.createElement('h3');
-h.textContent=c?.nome||'Cliente';
+h.textContent=(c?.nome||'Cliente')+(e.cancelado?' • Cancelado':saldo===0?' • Quitado':' • Ativo');
 a.append(h);
 const p=document.createElement('p');
 p.style.whiteSpace='pre-line';
@@ -210,6 +221,10 @@ if(texto===null)return;
 const n=c.whatsapp.length<=11?'55'+c.whatsapp:c.whatsapp;
 window.open('https://wa.me/'+n+'?text='+encodeURIComponent(texto),'_blank','noopener');
 });
+const d=acoes(a);const ps=pagamentos.filter(p=>p.emprestimo_id===e.id);
+if(!e.cancelado&&!ps.length){botao(d,'Editar',()=>editarEmp(e));botao(d,'Cancelar',()=>cancelarEmp(e));}
+if(!ps.length)botao(d,'Excluir',()=>excluir('emprestimos',e.id));
+ps.forEach(p=>{const item=document.createElement('article');item.textContent='Pagamento: '+dinheiro(p.valor)+' • '+(p.data_pagamento||'');const b=acoes(item);botao(b,'Editar',()=>editarPagamento(p,e));botao(b,'Estornar',()=>excluir('pagamentos',p.id));a.append(item);});
 el('lista').append(a);
 });
 }

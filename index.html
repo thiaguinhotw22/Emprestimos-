@@ -1,0 +1,216 @@
+ 
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Investimento</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10151d;color:#fff;font:16px -apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:650px;margin:auto;padding:20px}
+h1{font-size:26px}
+section,article{background:#1c2531;border-radius:16px;padding:18px;margin-bottom:15px}
+input,select,button{width:100%;padding:14px;margin:7px 0;border:0;border-radius:10px;font-size:16px}
+input,select{background:#303b49;color:white}
+button{background:#19a974;color:white;font-weight:bold}
+nav{display:flex;gap:5px;flex-wrap:wrap}
+nav button{flex:1;min-width:90px;background:#303b49;font-size:13px}
+small{color:#aab7c6}
+strong{color:#54dca0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Investimento</h1>
+<p id="msg" role="status"></p>
+<section id="login">
+<h2>Bem-vindo</h2>
+<input id="email" type="email" placeholder="E-mail">
+<input id="senha" type="password" placeholder="Senha">
+<button onclick="entrar()">Entrar</button>
+</section>
+<div id="app" hidden>
+<p id="usuario"></p>
+<nav>
+<button onclick="abrir('inicio')">Início</button>
+<button onclick="abrir('cadastro')">Clientes</button>
+<button onclick="abrir('novo')">Empréstimos</button>
+<button onclick="abrir('relatorio')">Relatório</button>
+</nav>
+<section id="inicio">
+<small>Capital emprestado</small>
+<h2 id="capital">R$ 0,00</h2>
+<small>Saldo a receber</small>
+<h2 id="receber">R$ 0,00</h2>
+<small>Total recebido</small>
+<h2 id="recebido">R$ 0,00</h2>
+</section>
+<section id="cadastro" hidden>
+<h2>Novo cliente</h2>
+<input id="nome" placeholder="Nome">
+<input id="whatsapp" type="tel" placeholder="WhatsApp com DDD">
+<button onclick="clienteNovo()">Cadastrar</button>
+<div id="listaClientes"></div>
+</section>
+<section id="novo" hidden>
+<h2>Novo empréstimo</h2>
+<select id="cliente"></select>
+<label>Valor emprestado</label>
+<input id="valor" type="number" min="0.01" step="0.01">
+<label>Juros (%)</label>
+<input id="juros" type="number" min="0" step="0.01">
+<label>Data do empréstimo</label>
+<input id="data" type="date">
+<label>Data de recebimento</label>
+<input id="vencimento" type="date">
+<button onclick="emprestar()">Salvar empréstimo</button>
+</section>
+<section id="relatorio" hidden>
+<h2>Relatório de empréstimos</h2>
+<button onclick="window.print()">Imprimir relatório</button>
+<div id="lista"></div>
+</section>
+<button onclick="sair()">Sair</button>
+</div>
+</main>
+<script>
+const db=supabase.createClient(
+'https://ndafwipxovffjeyunxhd.supabase.co',
+'sb_publishable_CzH975ndbs483IRUuvF_HA_gGWqH4_n'
+);
+const el=id=>document.getElementById(id);
+const dinheiro=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const hoje=()=>new Date().toLocaleDateString('en-CA');
+let user,clientes=[],emprestimos=[],pagamentos=[];
+function aviso(t){el('msg').textContent=t}
+function abrir(id){
+['inicio','cadastro','novo','relatorio'].forEach(x=>el(x).hidden=x!==id);
+}
+async function entrar(){
+const {error}=await db.auth.signInWithPassword({
+email:el('email').value.trim(),
+password:el('senha').value
+});
+if(error)return aviso(error.message);
+el('senha').value='';
+await iniciar();
+}
+async function iniciar(){
+const {data}=await db.auth.getUser();
+user=data.user;
+if(!user)return;
+const r=await db.from('app_members').select('nome').eq('user_id',user.id).single();
+if(r.error){await db.auth.signOut();return aviso('Acesso não autorizado');}
+el('usuario').textContent='Olá, '+r.data.nome;
+el('login').hidden=true;
+el('app').hidden=false;
+el('data').value=hoje();
+aviso('');
+await carregar();
+}
+async function sair(){
+await db.auth.signOut();
+location.reload();
+}
+async function carregar(){
+const resultados=await Promise.all([
+db.from('clientes').select('*').eq('criado_por',user.id),
+db.from('emprestimos').select('*').eq('criado_por',user.id),
+db.from('pagamentos').select('*').eq('criado_por',user.id)
+]);
+const erro=resultados.find(r=>r.error);
+if(erro)return aviso(erro.error.message);
+[clientes,emprestimos,pagamentos]=resultados.map(r=>r.data);
+render();
+}
+async function clienteNovo(){
+const nome=el('nome').value.trim();
+const whatsapp=el('whatsapp').value.replace(/\D/g,'');
+if(!nome||whatsapp.length<10)return aviso('Preencha nome e WhatsApp');
+const r=await db.from('clientes').insert({nome,whatsapp,criado_por:user.id});
+if(r.error)return aviso(r.error.message);
+el('nome').value='';
+el('whatsapp').value='';
+aviso('Cliente cadastrado');
+await carregar();
+}
+async function emprestar(){
+const valor=Number(el('valor').value);
+const juros=Number(el('juros').value);
+const data_emprestimo=el('data').value;
+const vencimento=el('vencimento').value;
+const prazo=Math.round((Date.parse(vencimento)-Date.parse(data_emprestimo))/86400000);
+if(!el('cliente').value||valor<=0||juros<0||!Number.isFinite(prazo)||prazo<=0)return aviso('Confira os campos');
+const r=await db.from('emprestimos').insert({
+cliente_id:el('cliente').value,
+valor,juros,prazo,data_emprestimo,criado_por:user.id
+});
+if(r.error)return aviso(r.error.message);
+aviso('Empréstimo cadastrado');
+await carregar();
+abrir('relatorio');
+}
+function pago(id){
+return pagamentos.filter(p=>p.emprestimo_id===id).reduce((s,p)=>s+Number(p.valor),0);
+}
+function total(e){
+return Number(e.total??(Number(e.valor)*(1+Number(e.juros)/100)));
+}
+function botao(pai,texto,acao){
+const b=document.createElement('button');
+b.textContent=texto;b.onclick=acao;pai.append(b);
+}
+function render(){
+el('cliente').replaceChildren();
+el('listaClientes').replaceChildren();
+clientes.forEach(c=>{
+const o=document.createElement('option');
+o.value=c.id;o.textContent=c.nome;el('cliente').append(o);
+const a=document.createElement('article');
+a.textContent=c.nome;
+el('listaClientes').append(a);
+});
+el('capital').textContent=dinheiro(emprestimos.reduce((s,e)=>s+Number(e.valor),0));
+el('receber').textContent=dinheiro(emprestimos.reduce((s,e)=>s+Math.max(0,total(e)-pago(e.id)),0));
+el('recebido').textContent=dinheiro(pagamentos.reduce((s,p)=>s+Number(p.valor),0));
+el('lista').replaceChildren();
+emprestimos.sort((a,b)=>(a.vencimento||'').localeCompare(b.vencimento||'')).forEach(e=>{
+const c=clientes.find(c=>c.id===e.cliente_id);
+const saldo=Math.max(0,total(e)-pago(e.id));
+const a=document.createElement('article');
+const h=document.createElement('h3');
+h.textContent=c?.nome||'Cliente';
+a.append(h);
+const p=document.createElement('p');
+p.style.whiteSpace='pre-line';
+p.textContent='Emprestado: '+dinheiro(e.valor)+'\nTotal: '+dinheiro(total(e))+'\nRecebido: '+dinheiro(pago(e.id))+'\nSaldo: '+dinheiro(saldo)+'\nVencimento: '+(e.vencimento||'Não informado');
+a.append(p);
+if(saldo>0)botao(a,'Registrar pagamento',()=>pagar(e,saldo));
+if(c&&saldo>0)botao(a,'WhatsApp',()=>{
+const texto=prompt('Editar mensagem','Olá, '+c.nome+'. Lembrete do pagamento de '+dinheiro(saldo)+', com vencimento em '+(e.vencimento||'data combinada')+'.');
+if(texto===null)return;
+const n=c.whatsapp.length<=11?'55'+c.whatsapp:c.whatsapp;
+window.open('https://wa.me/'+n+'?text='+encodeURIComponent(texto),'_blank','noopener');
+});
+el('lista').append(a);
+});
+}
+async function pagar(e,saldo){
+const v=prompt('Valor recebido');
+if(v===null)return;
+const valor=Number(v.replace(',','.'));
+if(!Number.isFinite(valor)||valor<=0||valor>saldo)return aviso('Valor inválido');
+const r=await db.from('pagamentos').insert({
+emprestimo_id:e.id,valor,data_pagamento:hoje(),criado_por:user.id
+});
+if(r.error)return aviso(r.error.message);
+aviso('Pagamento registrado');
+await carregar();
+}
+iniciar();
+</script>
+</body>
+</html>

@@ -33,7 +33,84 @@ render = function () {
                 : 'Cadastro pendente'
             );
 
-            btn(menu,'Gerar link de cadastro',
+        const redes = [
+    ['Instagram', 'instagram'],
+    ['Facebook', 'facebook'],
+    ['WhatsApp', 'whatsapp']
+];
+
+for (const [nome, campo] of redes) {
+    const valor = String(c[campo] || '').trim();
+    if (!valor) continue;
+
+    let usuario = valor.replace(/^@/, '');
+    let link;
+
+    if (campo === 'whatsapp') {
+        let numero = valor.replace(/\D/g, '');
+        if (numero.length <= 11) numero = '55' + numero;
+        link = 'https://wa.me/' + numero;
+    } else {
+        const dominio = campo + '.com';
+        link = 'https://www.' + dominio + '/' +
+            encodeURIComponent(usuario);
+
+        try {
+            const url = new URL(
+                /^https?:\/\//i.test(valor)
+                ? valor : 'https://' + valor
+            );
+            if (url.hostname === dominio ||
+                url.hostname.endsWith('.' + dominio)) {
+                link = 'https://' + url.host +
+                    url.pathname + url.search;
+            }
+        } catch {}
+    }
+
+    const linha = node(menu, 'div', '');
+    linha.style.cssText =
+        'display:flex;align-items:center;gap:8px;padding:6px 0;';
+
+    const a = node(linha, 'a', nome + ' ↗');
+    a.href = link;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+
+    const seletor = node(linha, 'select', '');
+    seletor.style.cssText =
+        'width:auto;font-size:12px;padding:4px;';
+
+    for (const [v, t] of [
+        ['pendente', '🟠 Pendente'],
+        ['conferido', '🟢 Conferido'],
+        ['nao_localizado', '🔴 Não localizado']
+    ]) {
+        node(seletor, 'option', t).value = v;
+    }
+
+    const chave = campo + '_status';
+    seletor.value = c[chave] || 'pendente';
+
+    seletor.onchange = async () => {
+        try {
+            const dados = check(await db
+                .from('clientes')
+                .update({[chave]: seletor.value})
+                .eq('id', c.id)
+                .select(chave)
+                .single());
+
+            c[chave] = dados[chave];
+            aviso('Conferência salva');
+        } catch (e) {
+            seletor.value = c[chave] || 'pendente';
+            aviso(e.message);
+        }
+    };
+}
+
+    btn(menu,'Gerar link de cadastro',
                 async () => {
                     try {
                         const {data,error} = await db

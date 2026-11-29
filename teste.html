@@ -41,7 +41,13 @@ render = function () {
 
 for (const [nome, campo] of redes) {
     const valor = String(c[campo] || '').trim();
-    if (!valor) continue;
+   if (!valor) {
+    const linha = node(menu, 'div', 
+        nome + ' — Não informado');
+    linha.style.cssText =
+        'color:#d97706;font-size:12px;padding:4px 0;';
+    continue;
+}
 
     let usuario = valor.replace(/^@/, '');
     let link;
@@ -70,10 +76,12 @@ for (const [nome, campo] of redes) {
 
     const linha = node(menu, 'div', '');
     linha.style.cssText =
-        'display:flex;align-items:center;gap:8px;padding:6px 0;';
+        'display:flex;align-items:center;gap:6px;padding:3px 0;';
 
     const a = node(linha, 'a', nome + ' ↗');
     a.href = link;
+    a.style.cssText =
+    'color:inherit;text-decoration:none;font-size:13px;font-weight:500;';
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
 

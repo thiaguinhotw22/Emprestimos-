@@ -11,3 +11,68 @@ function sinalizar(a,data,pendente){let d=dias(hoje(),data);a.classList.add(!(pe
 function receberRepasse(r,k){if(perfilAtual!=='administrador')throw Error('Acesso negado');formulario('Registrar recebimento',[['v','Valor recebido','number',k.pendente],['d','Data do recebimento','date',hoje()]],async x=>{let v=round(num(x.v));let [rs,ps]=await dadosRepasses();let atual=rs.find(a=>a.id===r.id);if(!atual||!(v>0&&v<=resumoRepasse(atual,ps).pendente)||x.d<r.data_repasse||x.d>hoje())throw Error('Confira valor e data');check(await db.from('recebimentos_repasses').insert({repasse_id:r.id,valor:v,data_recebimento:x.d}))},x=>'Saldo restante: '+money(Math.max(0,k.pendente-num(x.v))))}
 async function carregarRepassesOperador(){let [rs,ps]=await dadosRepasses();let root=el('operadorRepasses');root.replaceChildren();if(!rs.length)node(root,'p','Nenhum repasse recebido.');for(let r of rs){let k=resumoRepasse(r,ps);node(root,'article',[alertaVencimento(r.vencimento,k.pendente),money(r.valor),'Vencimento '+r.vencimento,'Pendente '+money(k.pendente)].filter(Boolean).join(' • '))}}
 iniciar().catch(e=>aviso(e.message));</script></html>
+<script>
+const renderOriginalCadastro = render;
+
+render = function () {
+    renderOriginalCadastro();
+
+    const clientesOrdenados = [...C].sort(
+        (a,b) => a.nome.localeCompare(b.nome,'pt-BR')
+    );
+
+    Array.from(el('listaClientes').children)
+        .forEach((item,i) => {
+            const c = clientesOrdenados[i];
+            const menu = item.querySelector('details');
+            if (!c || !menu) return;
+
+            node(menu,'small',
+                c.cadastro_concluido_em
+                ? 'Cadastro completo'
+                : 'Cadastro pendente'
+            );
+
+            btn(menu,'Gerar link de cadastro',
+                async () => {
+                    try {
+                        const {data,error} = await db
+                            .from('links_cadastro')
+                            .insert({
+                                cliente_id:c.id
+                            })
+                            .select('token')
+                            .single();
+
+                        if(error) throw error;
+
+                        const link = new URL(
+                            'cadastro.html',
+                            location.href
+                        );
+
+                        link.hash = data.token;
+
+                        const mensagem =
+                            'Complete seu cadastro pelo link abaixo. ' +
+                            'Validade de 1 hora:\n' + link.href;
+
+                        let numero = String(c.whatsapp)
+                            .replace(/\D/g,'');
+
+                        if(numero.length <= 11)
+                            numero = '55' + numero;
+
+                        location.href =
+                            'https://wa.me/' + numero +
+                            '?text=' +
+                            encodeURIComponent(mensagem);
+
+                    } catch(e) {
+                        aviso(e.message);
+                    }
+                }
+            );
+        });
+};
+</script>

@@ -27,11 +27,11 @@ render = function () {
             const menu = item.querySelector('details');
             if (!c || !menu) return;
 
-            node(menu,'small',
-                c.cadastro_concluido_em
-                ? 'Cadastro completo'
-                : 'Cadastro pendente'
-            );
+            const statusCadastro = node(menu,'small', c.cadastro_concluido_em ? 'Cadastro completo' : 'Cadastro pendente');
+statusCadastro.style.cssText = 'font-size:12px;font-weight:600;color:' + (c.cadastro_concluido_em ? '#16a34a' : '#d97706');
+menu.querySelectorAll('button').forEach(b => { if (b.textContent.trim() === 'WhatsApp') b.remove(); });
+const resumo = menu.querySelector('summary');
+if (resumo) resumo.style.cssText = 'text-align:right;list-style:none;font-size:21px;';
 
         const redes = [
     ['Instagram', 'instagram'],

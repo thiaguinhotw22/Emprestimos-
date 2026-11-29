@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Investimento | Cadastro</title>
+<style>
+*{box-sizing:border-box}
+body{
+background:#f3f6f5;
+color:#162b29;
+font-family:Arial,sans-serif;
+margin:0;
+padding:20px;
+}
+main{
+max-width:480px;
+margin:auto;
+background:white;
+padding:22px;
+border-radius:16px;
+}
+h1{font-size:24px}
+h2{font-size:16px;margin-top:25px}
+p{font-size:13px;line-height:1.5}
+label{
+display:block;
+font-size:13px;
+margin-top:12px;
+}
+input{
+width:100%;
+padding:12px;
+margin-top:5px;
+border:1px solid #ccd4d3;
+border-radius:8px;
+font-size:16px;
+}
+button{
+width:100%;
+padding:14px;
+margin-top:24px;
+border:0;
+border-radius:8px;
+background:#263e39;
+color:white;
+font-size:15px;
+}
+button:disabled{opacity:.5}
+#mensagem{padding:12px}
+</style>
+</head>
+<body>
+<main>
+<h1>Investimento</h1>
+<p>Complete seu cadastro. Este link é individual e tem validade de uma hora.</p>
+
+<form id="cadastro">
+<h2>Dados pessoais</h2>
+
+<label>Nome completo
+<input name="nome" required maxlength="150">
+</label>
+
+<label>CPF
+<input name="cpf" required inputmode="numeric"
+maxlength="14">
+</label>
+
+<label>Data de nascimento
+<input name="data_nascimento" type="date" required>
+</label>
+
+<label>E-mail
+<input name="email" type="email" required>
+</label>
+
+<h2>Endereço</h2>
+
+<label>CEP
+<input name="cep" inputmode="numeric"
+maxlength="9" required>
+</label>
+
+<label>Rua
+<input name="rua" required>
+</label>
+
+<label>Número
+<input name="numero" required>
+</label>
+
+<label>Complemento
+<input name="complemento">
+</label>
+
+<label>Bairro
+<input name="bairro" required>
+</label>
+
+<label>Cidade
+<input name="cidade" required>
+</label>
+
+<label>Estado
+<input name="estado" maxlength="2" required>
+</label>
+
+<h2>Redes sociais</h2>
+
+<label>Instagram (opcional)
+<input name="instagram" placeholder="@usuario">
+</label>
+
+<label>Facebook (opcional)
+<input name="facebook" placeholder="Nome ou link do perfil">
+</label>
+
+<p>WhatsApp: será mantido o número informado no cadastro inicial.</p>
+
+<p>Os dados enviados serão utilizados para completar seu cadastro junto ao responsável pelo atendimento.</p>
+
+<button id="enviar" type="submit">
+Concluir cadastro
+</button>
+</form>
+
+<p id="mensagem" role="status"></p>
+</main>
+
+<script>
+const token = location.hash.slice(1);
+const form = document.getElementById('cadastro');
+const mensagem = document.getElementById('mensagem');
+const botao = document.getElementById('enviar');
+
+const url = 'https://ndafwipxovffjeyunxhd.supabase.co';
+const chave = 'sb_publishable_CzH975ndbs483IRUuvF_HA_gGWqH4_n';
+
+if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)){
+    form.hidden = true;
+    mensagem.textContent = 'Link inválido. Solicite um novo cadastro.';
+}
+
+form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    botao.disabled = true;
+    mensagem.textContent = 'Enviando cadastro...';
+
+    const dados = Object.fromEntries(new FormData(form));
+    dados.cpf = dados.cpf.replace(/\D/g,'');
+
+    try{
+        const resposta = await fetch(
+            url+'/rest/v1/rpc/enviar_cadastro',
+            {
+                method:'POST',
+                headers:{
+                    'apikey':chave,
+                    'Content-Type':'application/json'
+                },
+                body:JSON.stringify({
+                    p_token:token,
+                    p_dados:dados
+                })
+            }
+        );
+
+        if(!resposta.ok || await resposta.json() !== true){
+            throw new Error('Falha no envio');
+        }
+
+        form.reset();
+        form.hidden = true;
+        history.replaceState(null,'',location.pathname);
+        mensagem.textContent =
+            'Cadastro concluído com sucesso! Obrigado.';
+
+    }catch(err){
+        mensagem.textContent =
+            'Não foi possível concluir. Confira os dados ou solicite um novo link.';
+        botao.disabled = false;
+    }
+});
+</script>
+</body>
+</html>
